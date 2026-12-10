@@ -48,7 +48,11 @@ const gatewayToken =
   process.env.VITE_WA_GATEWAY_TOKEN ||
   process.env.AKASHA_WA_TOKEN ||
   process.env.WA_GATEWAY_TOKEN ||
-  'device_Web_HR_71742ed9ba00720e';
+  'c698e302a56da3b66227';
+const gatewaySession =
+  process.env.VITE_WA_GATEWAY_SESSION ||
+  process.env.WA_SESSION_ID ||
+  'Web_HR';
 const hrdPhone = process.env.WA_HRD_PHONE || process.env.HRD_PHONE || '';
 
 // Parse argumen CLI
@@ -247,6 +251,8 @@ async function run() {
 
   try {
     const payload = {
+      sessionId: gatewaySession,
+      session_id: gatewaySession,
       to: targetPhone,
       target: targetPhone,
       phone: targetPhone,

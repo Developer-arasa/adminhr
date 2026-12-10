@@ -93,7 +93,8 @@ export const useAppStore = create((set, get) => ({
     if (error) throw error;
 
     // Notifikasi WhatsApp khusus untuk izin/cuti.
-    if (table === 'data_izin') {
+    const keputusanIzin = normalizeStatus(status);
+    if (table === 'data_izin' && ['APPROVED', 'REJECTED'].includes(keputusanIzin)) {
       const rec = get().izin.find((i) => i.id === id);
       if (rec) {
         const karyawan = get().master.find((m) => m.id_karyawan === rec.id_karyawan);

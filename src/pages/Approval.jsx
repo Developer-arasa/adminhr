@@ -36,6 +36,20 @@ function initials(name) {
   return (a + b).toUpperCase();
 }
 
+function WaktuPengajuan({ value }) {
+  const match = /^(\d{4}-\d{2}-\d{2})[T ]([01]\d|2[0-3]):([0-5]\d)/.exec(value ?? '');
+
+  return (
+    <div className="approval-detail-item">
+      <Clock size={15} className="approval-detail-label" />
+      <span className="approval-detail-label">Diajukan pada:</span>
+      <span className="approval-detail-val">
+        {match ? `${formatTanggal(match[1], 'long')}, ${match[2]}:${match[3]}` : '—'}
+      </span>
+    </div>
+  );
+}
+
 export default function Approval() {
   const { izin, lembur, master, updateStatus, deleteRecord, bulkApproveLembur } =
     useAppStore();
@@ -245,6 +259,7 @@ export default function Approval() {
                     </div>
 
                     <div className="approval-card-details">
+                      <WaktuPengajuan value={i.created_at} />
                       <div className="approval-detail-item">
                         <Calendar size={15} className="approval-detail-label" />
                         <span className="approval-detail-label">Tanggal:</span>
@@ -366,6 +381,7 @@ export default function Approval() {
                       </div>
 
                       <div className="approval-card-details">
+                        <WaktuPengajuan value={l.created_at} />
                         <div className="approval-detail-item">
                           <Calendar size={15} className="approval-detail-label" />
                           <span className="approval-detail-label">Tanggal:</span>

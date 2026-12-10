@@ -55,6 +55,11 @@ const AVATAR_COLORS = [
   { bg: '#f3e8ff', color: '#9333ea' },
 ];
 
+const STATUS_HISTORY = {
+  data_izin: { PENDING: 'PENDING', APPROVED: 'IZIN_DIBERIKAN', REJECTED: 'IZIN_TIDAK_DIBERIKAN' },
+  data_lembur: { PENDING: 'PENDING', APPROVED: 'DISETUJUI', REJECTED: 'DITOLAK' },
+};
+
 function initials(name) {
   const parts = String(name || '?')
     .trim()
@@ -82,7 +87,7 @@ function hitungMasaKerja(tglGabung) {
 }
 
 export default function Karyawan() {
-  const { master, izin, lembur, addKaryawan, updateKaryawan, deleteKaryawan } =
+  const { master, izin, lembur, addKaryawan, updateKaryawan, deleteKaryawan, updateStatus } =
     useAppStore();
   const notify = useToast();
 
@@ -94,6 +99,105 @@ export default function Karyawan() {
   // Modal Detail State
   const [selected, setSelected] = useState(null);
   const [detailTab, setDetailTab] = useState('biodata'); // 'biodata' | 'cuti' | 'lembur'
+  const [statusEdit, setStatusEdit] = useState(null);
+  const [savingStatus, setSavingStatus] = useState(false);
+
+  const saveHistoryStatus = async (e, table, row) => {
+    e.preventDefault();
+    const status = STATUS_HISTORY[table][statusEdit.status];
+    if (savingStatus || !status || statusEdit.status === normalizeStatus(row.status)) return;
+
+    const extra = {};
+    if (table === 'data_izin' && statusEdit.status === 'APPROVED') {
+      const max = daySpan(row.tanggal_izin_mulai, row.tanggal_izin_akhir);
+      const days = Number(statusEdit.days);
+      if (statusEdit.days === '' || !Number.isInteger(days) || days < 0 || days > max) return;
+      const tag = days === 0 ? '[Tanpa Potong Cuti]' : `[Potong Cuti: ${days} Hari]`;
+      const alasan = (row.alasan || '')
+        .replace(/^\s*\[(?:Potong Cuti:.*?|Tanpa Potong Cuti)\]\s*(?:—\s*)?/i, '')
+        .replace(/\[Potong Cuti:.*?\]|\[Tanpa Potong Cuti\]/gi, '')
+        .trim();
+      extra.potongHari = days;
+      extra.alasanBaru = alasan ? `${tag} — ${alasan}` : tag;
+    }
+
+    setSavingStatus(true);
+    try {
+      await updateStatus(table, row.id, status, extra);
+      setStatusEdit(null);
+      notify('Status pengajuan berhasil diperbarui.', 'success');
+    } catch (err) {
+      console.error(err);
+      notify('Gagal memperbarui status pengajuan.', 'error');
+    } finally {
+      setSavingStatus(false);
+    }
+  };
+
+  const renderHistoryStatus = (table, row) => {
+    const current = normalizeStatus(row.status);
+    const isIzin = table === 'data_izin';
+    const max = isIzin ? daySpan(row.tanggal_izin_mulai, row.tanggal_izin_akhir) : 0;
+    if (statusEdit?.table !== table || statusEdit.id !== row.id) {
+      return (
+        <div>
+          <button
+            type="button"
+            className="announce-action-btn"
+            disabled={savingStatus}
+            onClick={() => setStatusEdit({ table, id: row.id, status: current, days: max })}
+          >
+            Ubah Status
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <form onSubmit={(e) => saveHistoryStatus(e, table, row)}>
+        <fieldset disabled={savingStatus} className="field">
+          <label>
+            Status pengajuan
+            <select
+              value={STATUS_HISTORY[table][statusEdit.status] ? statusEdit.status : ''}
+              onChange={(e) => setStatusEdit({ ...statusEdit, status: e.target.value })}
+            >
+              <option value="" disabled>Pilih status</option>
+              <option value="PENDING">Menunggu</option>
+              <option value="APPROVED">Disetujui</option>
+              <option value="REJECTED">Ditolak</option>
+            </select>
+          </label>
+          {isIzin && current !== 'APPROVED' && statusEdit.status === 'APPROVED' && (
+            <label>
+              Hari yang memotong jatah cuti (0 = tanpa potong)
+              <input
+                type="number"
+                min={0}
+                max={max}
+                step={1}
+                required
+                value={statusEdit.days}
+                onChange={(e) => setStatusEdit({ ...statusEdit, days: e.target.value })}
+              />
+            </label>
+          )}
+          <div className="history-filter-group">
+            <button type="button" className="btn btn-ghost" onClick={() => setStatusEdit(null)}>
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={!STATUS_HISTORY[table][statusEdit.status] || statusEdit.status === current}
+            >
+              {savingStatus ? 'Menyimpan...' : 'Simpan Status'}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    );
+  };
 
   // History Filter inside Detail Modal
   const [filterCutiTahun, setFilterCutiTahun] = useState('ALL');
@@ -547,7 +651,11 @@ export default function Karyawan() {
           title=""
           maxWidth="800px"
           className="emp-detail-modal-box"
-          onClose={() => setSelected(null)}
+          onClose={() => {
+            if (savingStatus) return;
+            setStatusEdit(null);
+            setSelected(null);
+          }}
         >
           <div className="emp-detail-box">
             {/* Modal Hero Banner */}
@@ -815,6 +923,7 @@ export default function Karyawan() {
                               &ldquo;{i.alasan}&rdquo;
                             </div>
                           )}
+                          {renderHistoryStatus('data_izin', i)}
                         </div>
                       );
                     })}
@@ -906,6 +1015,7 @@ export default function Karyawan() {
                             &ldquo;{l.alasan}&rdquo;
                           </div>
                         )}
+                        {renderHistoryStatus('data_lembur', l)}
                       </div>
                     ))}
                   </div>

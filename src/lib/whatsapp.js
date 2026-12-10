@@ -6,7 +6,9 @@ const GATEWAY_URL =
 const GATEWAY_TOKEN =
   import.meta.env.VITE_WA_GATEWAY_TOKEN ||
   import.meta.env.VITE_FONNTE_TOKEN ||
-  'device_Web_HR_71742ed9ba00720e';
+  'c698e302a56da3b66227';
+const GATEWAY_SESSION =
+  import.meta.env.VITE_WA_GATEWAY_SESSION || 'Web_HR';
 
 function normalizePhone(phone) {
   if (!phone) return '';
@@ -34,7 +36,7 @@ export async function sendWhatsApp(phone, message) {
     const res = await fetch(GATEWAY_URL, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ target, message }),
+      body: JSON.stringify({ sessionId: GATEWAY_SESSION, session_id: GATEWAY_SESSION, target, to: target, message }),
     });
 
     const data = await res.json().catch(() => null);
