@@ -15,6 +15,7 @@ import {
   ExternalLink,
   CalendarDays,
   HeartHandshake,
+  KeyRound,
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import Modal from '../components/Modal';
@@ -87,8 +88,16 @@ function hitungMasaKerja(tglGabung) {
 }
 
 export default function Karyawan() {
-  const { master, izin, lembur, addKaryawan, updateKaryawan, deleteKaryawan, updateStatus } =
-    useAppStore();
+  const {
+    master,
+    izin,
+    lembur,
+    addKaryawan,
+    updateKaryawan,
+    deleteKaryawan,
+    resetPinKaryawan,
+    updateStatus,
+  } = useAppStore();
   const notify = useToast();
 
   // Search & Filters for Main Grid
@@ -211,6 +220,8 @@ export default function Karyawan() {
   const [modalForm, setModalForm] = useState(null); // { mode: 'ADD'|'EDIT', originalId }
   const [form, setForm] = useState(EMPTY);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [confirmResetPin, setConfirmResetPin] = useState(null);
+  const [resettingPin, setResettingPin] = useState(false);
 
   // Departments List
   const departments = useMemo(() => {
@@ -443,6 +454,21 @@ export default function Karyawan() {
     } catch (err) {
       console.error(err);
       notify('Gagal menghapus karyawan.', 'error');
+    }
+  };
+
+  const handleResetPin = async () => {
+    if (!confirmResetPin || resettingPin) return;
+    setResettingPin(true);
+    try {
+      await resetPinKaryawan(confirmResetPin.id_karyawan);
+      notify(`PIN ${confirmResetPin.nama_karyawan} berhasil direset ke default (123456).`, 'success');
+      setConfirmResetPin(null);
+    } catch (err) {
+      console.error(err);
+      notify('Gagal mereset PIN karyawan.', 'error');
+    } finally {
+      setResettingPin(false);
     }
   };
 
@@ -684,6 +710,15 @@ export default function Karyawan() {
                 >
                   <Edit2 size={13} />
                   <span>Edit Profil</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="announce-action-btn"
+                  onClick={() => setConfirmResetPin(selected)}
+                >
+                  <KeyRound size={13} />
+                  <span>Reset PIN</span>
                 </button>
 
                 <button
@@ -1271,6 +1306,60 @@ export default function Karyawan() {
                 onClick={handleDeleteKaryawan}
               >
                 Hapus Permanen
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* =========================================================
+          MODAL KONFIRMASI RESET PIN KARYAWAN
+          ========================================================= */}
+      {confirmResetPin && (
+        <Modal title="" onClose={() => !resettingPin && setConfirmResetPin(null)}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 14,
+                  background: '#fef3c7',
+                  color: '#d97706',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <KeyRound size={22} />
+              </div>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+                  Reset PIN {confirmResetPin.nama_karyawan}?
+                </h3>
+                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>
+                  PIN untuk ID #{confirmResetPin.id_karyawan} akan dikembalikan ke default (123456). Karyawan wajib mengganti PIN saat login berikutnya.
+                </p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 8 }}>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={resettingPin}
+                onClick={() => setConfirmResetPin(null)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={resettingPin}
+                onClick={handleResetPin}
+              >
+                {resettingPin ? 'Mereset...' : 'Reset ke 123456'}
               </button>
             </div>
           </div>

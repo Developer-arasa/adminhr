@@ -82,6 +82,16 @@ export const useAppStore = create((set, get) => ({
     await get().fetchAll();
   },
 
+  resetPinKaryawan: async (id_karyawan) => {
+    // reset pin ke default agar sistem karyawan memaksa ganti pin
+    const { error } = await supabase
+      .from('master_data')
+      .update({ pin: '123456' })
+      .eq('id_karyawan', id_karyawan);
+    if (error) throw error;
+    await get().fetchAll();
+  },
+
   // --- Approval ---
   updateStatus: async (table, id, status, extra = {}) => {
     const updatePayload = { status };
